@@ -7,7 +7,6 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { BRANDS } from "@/types/product";
 import { getBrandTypes } from "@/lib/product-types";
 
 export type Filters = {
@@ -31,15 +30,21 @@ export const DEFAULT_FILTERS: Filters = {
 // Separate brand entry for Fresh toothbrush products.
 export const FRESH_TOOTHBRUSH = "Fresh Toothbrush";
 
-// Brand list shown in the sidebar: "Fresh Toothbrush" goes right after "Fresh".
-const SIDEBAR_BRANDS: string[] = (() => {
-  const list: string[] = [...BRANDS];
-  if (list.includes(FRESH_TOOTHBRUSH)) return list;
-  const i = list.findIndex((b) => b.trim().toLowerCase() === "fresh");
-  if (i === -1) list.push(FRESH_TOOTHBRUSH);
-  else list.splice(i + 1, 0, FRESH_TOOTHBRUSH);
-  return list;
-})();
+// Brands featured in the sidebar, in the exact order the client wants.
+// value = exact brand name used by the API / product data (used for filtering)
+// label = text shown in the sidebar
+const FEATURED_BRANDS: { value: string; label: string }[] = [
+  { value: "Kami", label: "Kami" },
+  { value: "Vanitá", label: "Vanita" },
+  { value: "Smart Choice", label: "Smart Choice" },
+  { value: "Fresh", label: "Fresh" },
+  { value: "Harmony", label: "Harmony" },
+  { value: "Sweetbaby", label: "Sweet Baby" },
+  { value: "TeaBiotic", label: "TeaBiotic" },
+  { value: FRESH_TOOTHBRUSH, label: "Fresh Toothbrush" },
+  { value: "Eco Hygiene", label: "Eco Hygiene" },
+  { value: "Life Defender", label: "Life Defender" },
+];
 
 export function FilterSidebar({
   filters,
@@ -99,7 +104,7 @@ export function FilterSidebar({
       <div className="space-y-3">
         <p className="text-sm font-semibold text-moss-800">Brand</p>
         <div className="space-y-2.5">
-          {SIDEBAR_BRANDS.map((brand) => {
+          {FEATURED_BRANDS.map(({ value: brand, label }) => {
             const checked = filters.brands.includes(brand);
             const typeOptions = getBrandTypes(brand);
 
@@ -115,7 +120,7 @@ export function FilterSidebar({
                     htmlFor={`brand-${brand}`}
                     className="text-sm font-normal text-moss-800"
                   >
-                    {brand}
+                    {label}
                   </Label>
                 </div>
 
