@@ -111,35 +111,85 @@ const SECTORS: {
 ];
 
 // ------------------------------------------------------------
-// Customers. Place logo files in /public/customers/.
-// If a file is missing, the customer name is shown instead.
+// Customers: loaded from the API (no hardcoded list).
+// API shape: { success, data: [{ id, name, logo, sort_order, is_active }] }
+// `logo` is a path like "/customers/<uuid>.png" on the API server.
 // ------------------------------------------------------------
-const CUSTOMERS: { name: string; src: string }[] = [
-  { name: "ABS-CBN", src: "/customers/abs-cbn.png" },
-  { name: "Accenture", src: "/customers/accenture.png" },
-  { name: "Araneta Center", src: "/customers/araneta-center.png" },
-  { name: "Ayala", src: "/customers/ayala.png" },
-  { name: "City of Dreams Manila", src: "/customers/city-of-dreams.png" },
-  { name: "Concentrix", src: "/customers/concentrix.png" },
-  { name: "DoubleDragon Properties Corp", src: "/customers/doubledragon.png" },
-  { name: "Globe", src: "/customers/globe.png" },
-  {
-    name: "Manila International Airport Authority",
-    src: "/customers/miaa.png",
-  },
-  { name: "Megaworld", src: "/customers/megaworld.png" },
-  { name: "PAGCOR", src: "/customers/pagcor.png" },
-  { name: "Resorts World Manila", src: "/customers/resorts-world.png" },
-  { name: "Seda", src: "/customers/seda.png" },
-  { name: "Shakey's", src: "/customers/shakeys.png" },
-  { name: "Shangri-La Hotels and Resorts", src: "/customers/shangri-la.png" },
-  { name: "St. Luke's Medical Center", src: "/customers/st-lukes.png" },
-  { name: "Teleperformance", src: "/customers/teleperformance.png" },
-  { name: "TELUS", src: "/customers/telus.png" },
-  { name: "The Ascott Limited", src: "/customers/ascott.png" },
-  { name: "The Peninsula Manila", src: "/customers/peninsula.png" },
-  { name: "Vikings", src: "/customers/vikings.png" },
-];
+interface Customer {
+  id: string;
+  name: string;
+  src: string | null;
+}
+
+interface ApiCustomer {
+  id: number | string;
+  name: string;
+  logo: string | null;
+  sort_order?: number;
+  is_active?: boolean | number;
+}
+
+// The browser calls our own Next.js route (app/api/site-customers/route.ts),
+// which fetches the Laravel API server-side. This avoids CORS errors.
+const CUSTOMERS_API_URL = "/api/site-customers";
+
+// Logos are served by the Laravel API server. Override with
+// NEXT_PUBLIC_CUSTOMER_IMAGES_URL if they live somewhere else (e.g. a CDN).
+const CUSTOMER_ASSET_BASE = (
+  process.env.NEXT_PUBLIC_CUSTOMER_IMAGES_URL || "https://infinitech-api14.site"
+).replace(/\/$/, "");
+
+function getCustomerLogoUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^(https?:|blob:|data:)/.test(path)) return path;
+  return `${CUSTOMER_ASSET_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+type CustomersStatus = "loading" | "ready" | "error";
+
+function useCustomers(): { customers: Customer[]; status: CustomersStatus } {
+  const [customers, setCustomers] = React.useState<Customer[]>([]);
+  const [status, setStatus] = React.useState<CustomersStatus>("loading");
+
+  React.useEffect(() => {
+    const controller = new AbortController();
+
+    async function load() {
+      try {
+        const res = await fetch(CUSTOMERS_API_URL, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) throw new Error(`API responded with ${res.status}`);
+
+        const body: { success?: boolean; data?: ApiCustomer[] } =
+          await res.json();
+        const list = Array.isArray(body.data) ? body.data : [];
+
+        const items: Customer[] = list
+          .filter((c) => c.is_active !== false && c.is_active !== 0)
+          .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+          .map((c) => ({
+            id: String(c.id),
+            name: c.name,
+            src: getCustomerLogoUrl(c.logo),
+          }));
+
+        setCustomers(items);
+        setStatus("ready");
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return;
+        console.error("[customers] failed to load:", err);
+        setStatus("error");
+      }
+    }
+
+    load();
+    return () => controller.abort();
+  }, []);
+
+  return { customers, status };
+}
 
 // ------------------------------------------------------------
 // Institutional showcase: contacts & links
@@ -799,15 +849,19 @@ function InstitutionalProductsShowcase({
 }
 
 // ============================================================
-// OUR CUSTOMERS
+// OUR CUSTOMERS (dynamic, from /api/customers)
 // ============================================================
 
-function CustomerLogo({ name, src }: { name: string; src: string }) {
+function CustomerLogo({ name, src }: { name: string; src: string | null }) {
   const [failed, setFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   return (
     <div className="flex h-14 items-center justify-center rounded-xl bg-[#E4F0E0] p-2 sm:h-20 sm:p-3 md:h-24">
-      {failed ? (
+      {failed || !src ? (
         <span className="text-center text-[9px] font-semibold leading-3 text-[#103B2A] sm:text-xs sm:leading-4">
           {name}
         </span>
@@ -827,6 +881,13 @@ function CustomerLogo({ name, src }: { name: string; src: string }) {
 }
 
 function Customers() {
+  const { customers, status } = useCustomers();
+
+  // Nothing to show if the API failed or returned no active customers.
+  if (status === "error" || (status === "ready" && customers.length === 0)) {
+    return null;
+  }
+
   return (
     <section className="bg-white py-16 sm:py-20">
       <div className="container">
@@ -842,14 +903,24 @@ function Customers() {
           <div className="mx-auto mt-4 h-px w-14 bg-[#C9D8CE]" />
         </div>
 
-        <div className="mx-auto mt-10 grid max-w-5xl grid-cols-4 gap-2 sm:gap-4">
-          {CUSTOMERS.map((customer) => (
-            <CustomerLogo
-              key={customer.name}
-              name={customer.name}
-              src={customer.src}
-            />
-          ))}
+        <div
+          aria-busy={status === "loading"}
+          className="mx-auto mt-10 grid max-w-5xl grid-cols-4 gap-2 sm:gap-4"
+        >
+          {status === "loading"
+            ? Array.from({ length: 8 }, (_, i) => (
+                <div
+                  key={i}
+                  className="h-14 animate-pulse rounded-xl bg-[#E4F0E0] sm:h-20 md:h-24"
+                />
+              ))
+            : customers.map((customer) => (
+                <CustomerLogo
+                  key={customer.id}
+                  name={customer.name}
+                  src={customer.src}
+                />
+              ))}
         </div>
       </div>
     </section>
