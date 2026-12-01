@@ -108,6 +108,33 @@ const isVisible = (p: Product) =>
   !HIDDEN_BRANDS.has((p.brand ?? "").trim().toLowerCase()) &&
   !HIDDEN_PRODUCT_NAMES.has(normName(p.name ?? ""));
 
+// ---------------------------------------------------------------------------
+// Brand display order (client's order). Products are grouped in this order;
+// brands not in the list go last.
+// ---------------------------------------------------------------------------
+const BRAND_ORDER = [
+  "kami",
+  "vanita",
+  "smartchoice",
+  "fresh",
+  "harmony",
+  "sweetbaby",
+  "teabiotic",
+  "freshtoothbrush",
+  "ecohygiene",
+  "lifedefender",
+];
+
+const brandRank = (brand: string) => {
+  const key = (brand ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // remove accents (Vanitá -> Vanita)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const i = BRAND_ORDER.indexOf(key);
+  return i === -1 ? BRAND_ORDER.length : i;
+};
+
 // Builds a page list like [1, "...", 4, 5, 6, "...", 20]
 function getPageNumbers(current: number, total: number): (number | "...")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -212,11 +239,12 @@ export function ShopSection() {
     });
 
     // Sold-out items (out of stock, regardless of the inStock flag) go last.
+    // Within each group, products follow the client's brand order.
     return result.sort((a, b) => {
       const aSoldOut = !a.inStock || a.stock <= 0;
       const bSoldOut = !b.inStock || b.stock <= 0;
-      if (aSoldOut === bSoldOut) return 0;
-      return aSoldOut ? 1 : -1;
+      if (aSoldOut !== bSoldOut) return aSoldOut ? 1 : -1;
+      return brandRank(a.brand) - brandRank(b.brand);
     });
   }, [products, active, filters, searchQuery]);
 
