@@ -75,6 +75,39 @@ const splitFreshToothbrush = (p: Product): Product => {
     : p;
 };
 
+// ---------------------------------------------------------------------------
+// Products hidden on the SHOP page only (best-sellers and promo sections
+// are not affected). Add product IDs and/or brand names here.
+// ---------------------------------------------------------------------------
+const HIDDEN_PRODUCT_IDS = new Set<string>([
+  // "123",
+  // "456",
+]);
+
+// Lowercase brand names, e.g. "primecare"
+const HIDDEN_BRANDS = new Set<string>([
+  // "primecare",
+]);
+
+// Product names to hide (matched case-insensitively, extra spaces ignored).
+const HIDDEN_PRODUCT_NAMES = new Set<string>(
+  [
+    "Fresh Flexi Charcoal Toothbrush, 5+1",
+    "Teabiotic Anti-Bacterial Toothpaste Solo Pack",
+    "Fresh Toothbrush, 6s",
+    "Prime Care Adult Diaper Solo Pack (Large)",
+    "Prime Care Adult Diaper Solo Pack (Medium)",
+    "SWEETBABY REGULAR NEWBORN KIT - 2 SBR MP S W/ 1 SBW 10S 24P",
+  ].map((n) => n.trim().toLowerCase().replace(/\s+/g, " ")),
+);
+
+const normName = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+const isVisible = (p: Product) =>
+  !HIDDEN_PRODUCT_IDS.has(String(p.id)) &&
+  !HIDDEN_BRANDS.has((p.brand ?? "").trim().toLowerCase()) &&
+  !HIDDEN_PRODUCT_NAMES.has(normName(p.name ?? ""));
+
 // Builds a page list like [1, "...", 4, 5, 6, "...", 20]
 function getPageNumbers(current: number, total: number): (number | "...")[] {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -116,6 +149,7 @@ export function ShopSection() {
           setProducts(
             Array.isArray(data.products)
               ? (data.products as Product[])
+                  .filter(isVisible)
                   .map(moveToPersonalCare)
                   .map(splitFreshToothbrush)
               : [],
