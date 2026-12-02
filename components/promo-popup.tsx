@@ -28,8 +28,9 @@ const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "";
 const MAX_PROMOS = 20;
 // Delay before the popup appears after page load.
 const OPEN_DELAY_MS = 800;
-// Shown once per browser session so it doesn't nag on every navigation.
-const SESSION_KEY = "quanta-promo-popup-seen";
+// Resets on every refresh, so the popup shows again after reloading.
+// It only stays hidden while navigating within the same page load.
+let dismissedThisLoad = false;
 
 type PromoProduct = {
   id: string;
@@ -58,7 +59,11 @@ function isPromoActive(product: PromoProduct): boolean {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
 
-  if (product.promoStart && now < new Date(product.promoStart)) return false;
+  if (product.promoStart) {
+    const start = new Date(product.promoStart);
+    start.setHours(0, 0, 0, 0);
+    if (now < start) return false;
+  }
   if (product.promoEnd) {
     const end = new Date(product.promoEnd);
     end.setHours(23, 59, 59, 999);
@@ -117,12 +122,8 @@ export function PromoPopup() {
   }, [open, total]);
 
   useEffect(() => {
-    // Skip entirely if the popup was already seen this session.
-    try {
-      if (sessionStorage.getItem(SESSION_KEY)) return;
-    } catch {
-      // sessionStorage unavailable (private mode, etc.) — just show it.
-    }
+    // Skip if already closed since the last refresh.
+    if (dismissedThisLoad) return;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -132,7 +133,7 @@ export function PromoPopup() {
         const res = await fetch("/api/products?promo=active", {
           cache: "no-store",
         });
-        if (!res.ok) throw new Error("Failed to load promos");
+        if (!res.ok) throw new Error(`Failed to load promos (${res.status})`);
         const data = await res.json();
 
         const list: PromoProduct[] = Array.isArray(data)
@@ -155,8 +156,9 @@ export function PromoPopup() {
         if (live.length > 0) {
           timer = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
         }
-      } catch {
-        // Silent failure: a promo popup should never break the homepage.
+      } catch (err) {
+        // A promo popup should never break the homepage, so only log it.
+        console.error("PromoPopup:", err);
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -171,13 +173,7 @@ export function PromoPopup() {
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
-    if (!next) {
-      try {
-        sessionStorage.setItem(SESSION_KEY, "1");
-      } catch {
-        // ignore
-      }
-    }
+    if (!next) dismissedThisLoad = true;
   }
 
   // Clicking a promo (or "Shop the promos") goes straight to that promo's own page (/promos/id-slug).
