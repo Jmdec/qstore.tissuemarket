@@ -160,8 +160,21 @@ export function ProductCard({ product }: { product: Product }) {
 
       {/* Tighter padding on phones so the 2-column grid has room to breathe */}
       <div className="flex min-w-0 flex-1 flex-col gap-1 p-3 sm:p-4">
-        {/* Price sits right under the image */}
-        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        {/* Layout order (per client): brand -> name -> price -> actions.
+            The description/blurb preview is intentionally removed from the
+            card; the full description lives on the product detail page. */}
+        <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-green-600">
+          {product.brand}
+        </span>
+
+        {/* Fixed-height slot: reserves room for 2 lines. */}
+        <h3 className="line-clamp-2 min-h-[2.25rem] font-display text-sm font-medium leading-snug text-moss-900">
+          {product.name}
+        </h3>
+
+        {/* Price sits below the name, with extra space above it
+            (adjust mt-3 to mt-2 / mt-4 to taste). */}
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
           {product.price != null && (
             <span className="rounded-md bg-yellow-300 px-1.5 py-0.5 font-display text-sm font-semibold text-moss-950">
               {formatPHP(product.price)}
@@ -173,20 +186,6 @@ export function ProductCard({ product }: { product: Product }) {
             </span>
           )}
         </div>
-
-        <span className="mt-1 truncate text-[11px] font-semibold uppercase tracking-wide text-green-600">
-          {product.brand}
-        </span>
-
-        {/* Fixed-height slot: reserves room for 2 lines. */}
-        <h3 className="line-clamp-2 min-h-[2.25rem] font-display text-sm font-medium leading-snug text-moss-900">
-          {product.name}
-        </h3>
-
-        {/* Single-line blurb slot keeps the card compact. */}
-        <p className="line-clamp-1 min-h-[1rem] text-xs leading-relaxed text-muted-foreground">
-          {product.blurb}
-        </p>
 
         {/* Bottom action row: quantity stepper on the left, add-to-cart
             button on the right. The button is icon-only on mobile and
@@ -283,11 +282,13 @@ export function ProductCardSkeleton() {
       <Skeleton className="aspect-square w-full rounded-none" />
 
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-4">
-        <Skeleton className="h-6 w-16 rounded-md" />
-        <Skeleton className="mt-1 h-3 w-16" />
+        {/* Brand */}
+        <Skeleton className="h-3 w-16" />
+        {/* Name (2 lines) */}
         <Skeleton className="mt-1 h-4 w-full" />
         <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="mt-1 h-3 w-full" />
+        {/* Price (below name, with spacing) */}
+        <Skeleton className="mt-3 h-6 w-16 rounded-md" />
 
         <div className="mt-auto flex items-center gap-1.5 pt-2">
           <Skeleton className="h-9 flex-1 rounded-full lg:w-20 lg:flex-none" />
