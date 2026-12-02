@@ -282,18 +282,27 @@ export default function CheckoutPage() {
   // If the cart total changes after a voucher is applied (e.g. an item is
   // removed and the minimum spend is no longer met), re-check it.
   const appliedCodeRef = React.useRef<string | null>(null);
+  // Set to true as soon as the order succeeds, so the re-check below never
+  // runs after the cart is cleared (the user is no longer a "new customer"
+  // at that point, which would wrongly show "Voucher removed").
+  const orderPlacedRef = React.useRef(false);
+
   React.useEffect(() => {
     appliedCodeRef.current = appliedVoucher?.code ?? null;
   }, [appliedVoucher]);
 
   React.useEffect(() => {
     const code = appliedCodeRef.current;
-    if (!code || !currentUser) return;
+
+    // Skip after the order is placed or when the cart is empty.
+    if (!code || !currentUser || orderPlacedRef.current || subtotal === 0) {
+      return;
+    }
 
     let cancelled = false;
     (async () => {
       const result = await requestVoucher(code);
-      if (cancelled) return;
+      if (cancelled || orderPlacedRef.current) return;
       if (result.ok) {
         setAppliedVoucher({ code: result.code, discount: result.discount });
       } else {
@@ -443,7 +452,10 @@ export default function CheckoutPage() {
         description: "We'll confirm your payment and get things moving.",
       });
       setTrackingNumber(data.order?.tracking_number ?? null);
-      clear(); // ✅ empty the cart after a successful order
+      // Stop the voucher re-check before the cart is cleared.
+      orderPlacedRef.current = true;
+      setAppliedVoucher(null);
+      clear(); // empty the cart after a successful order
       setOrderPlaced(true);
     } catch {
       const message =

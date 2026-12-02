@@ -155,9 +155,31 @@ export function Navbar() {
   React.useEffect(() => {
     if (userLoading) return;
     if (isAdmin && !pathname.startsWith("/admin")) {
+      // Close the dialog before leaving the page so Radix can release its
+      // body lock cleanly.
+      setAuthOpen(false);
       router.replace("/admin/orders");
     }
   }, [isAdmin, userLoading, pathname, router]);
+
+  // Safety net: Radix can leave `pointer-events: none` on <body> if a dialog
+  // closes mid-navigation. Clear it once nothing modal is open.
+  React.useEffect(() => {
+    if (authOpen || cartOpen || trackOpen) return;
+    const t = setTimeout(() => {
+      if (document.body.style.pointerEvents === "none") {
+        document.body.style.pointerEvents = "";
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [authOpen, cartOpen, trackOpen]);
+
+  // Also clear it if the navbar unmounts while a dialog is open.
+  React.useEffect(() => {
+    return () => {
+      document.body.style.pointerEvents = "";
+    };
+  }, []);
 
   const openAuth = (tab: "login" | "register") => {
     setAuthTab(tab);
@@ -257,7 +279,7 @@ export function Navbar() {
               className="hidden items-center gap-1.5 rounded-full border-moss-300 text-moss-700 hover:bg-moss-50 sm:flex"
             >
               <Link href="/shop">
-                <ShoppingCart  className="h-4 w-4" />
+                <ShoppingCart className="h-4 w-4" />
                 Shop
               </Link>
             </Button>
@@ -301,7 +323,9 @@ export function Navbar() {
             {/* Push notification bell — always visible, next to account/cart */}
             <NavNotificationBell />
 
-            <DropdownMenu>
+            {/* modal={false}: the menu opens dialogs (login/register), and two
+                stacked modals can leave pointer-events: none on <body>. */}
+            <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 {/* Smaller tap target on mobile, full size at sm+ */}
                 <Button
@@ -385,7 +409,7 @@ export function Navbar() {
               aria-label="Open cart"
               onClick={() => setCartOpen(true)}
             >
-              <ShoppingCart  />
+              <ShoppingCart />
               {count > 0 && (
                 <span className="absolute right-0 top-0 flex h-5 w-5 items-center justify-center rounded-full bg-moss-700 text-[11px] font-bold text-white">
                   {count}

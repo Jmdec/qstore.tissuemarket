@@ -18,6 +18,14 @@ import { toast } from "sonner";
 
 type FieldErrors = Record<string, string[]>;
 
+// Radix plays a ~200ms exit animation when the dialog closes. If a route
+// change or a parent unmount happens before it finishes, Radix never gets to
+// release its body lock and <body> keeps `pointer-events: none`, which makes
+// the whole page feel disabled until a refresh. So after a successful
+// login/register we close the dialog first, wait for the animation, and only
+// then run the work that can navigate (admin redirect, router.refresh).
+const DIALOG_CLOSE_MS = 300;
+
 export function AuthDialog({
   open,
   onOpenChange,
@@ -38,6 +46,20 @@ export function AuthDialog({
   const [registerError, setRegisterError] = React.useState<string | null>(null);
   const [registerFieldErrors, setRegisterFieldErrors] =
     React.useState<FieldErrors>({});
+
+  // Close the dialog, then finish up once it has fully closed.
+  const finishAuth = React.useCallback(() => {
+    onOpenChange(false);
+
+    window.setTimeout(() => {
+      // Belt and braces: release a lock Radix may have left behind.
+      if (document.body.style.pointerEvents === "none") {
+        document.body.style.pointerEvents = "";
+      }
+      onAuthSuccess?.();
+      router.refresh();
+    }, DIALOG_CLOSE_MS);
+  }, [onOpenChange, onAuthSuccess, router]);
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,9 +92,7 @@ export function AuthDialog({
           ? `Welcome back, ${data.user.first_name}!`
           : undefined,
       });
-      onOpenChange(false);
-      onAuthSuccess?.();
-      router.refresh();
+      finishAuth();
     } catch {
       const message = "Could not reach the server. Please try again.";
       setLoginError(message);
@@ -128,9 +148,7 @@ export function AuthDialog({
       toast.success("Account created", {
         description: "Welcome to Quanta Paper — you're all set.",
       });
-      onOpenChange(false);
-      onAuthSuccess?.();
-      router.refresh();
+      finishAuth();
     } catch {
       const message = "Could not reach the server. Please try again.";
       setRegisterError(message);

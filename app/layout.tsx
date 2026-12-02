@@ -6,7 +6,8 @@ import LoadingAnimated from "@/components/LoadingAnimated";
 import { Toaster } from "@/components/ui/sonner";
 import { NotificationPromptBanner } from "@/components/notification-prompt-banner";
 import { CursorTissueTrail } from "@/components/cursor-tissue-trail";
-import { PwaUpdateNotifier } from "@/components/pwa-update-notifier";
+// import { PwaUpdateNotifier } from "@/components/pwa-update-notifier";
+import { PointerEventsGuard } from "@/components/pointer-events-guard";
 
 import { getCurrentUserId } from "@/lib/get-current-user";
 import "./globals.css";
@@ -61,7 +62,8 @@ export default async function RootLayout({
           </LoadingAnimated>
         </CartProvider>
         <Toaster closeButton />
-        <PwaUpdateNotifier />
+        <PointerEventsGuard />
+        {/* <PwaUpdateNotifier /> */}
         <NotificationPromptBanner />
       </body>
     </html>

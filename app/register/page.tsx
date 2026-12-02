@@ -30,6 +30,7 @@ export default function RegisterPage() {
       first_name: formData.get("first_name"),
       last_name: formData.get("last_name"),
       email: formData.get("email"),
+      phone: formData.get("phone"),
       password: formData.get("password"),
       password_confirmation: formData.get("password_confirmation"),
     };
