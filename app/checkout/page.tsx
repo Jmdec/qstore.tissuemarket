@@ -14,6 +14,7 @@ import {
   X,
   Check,
   AlertCircle,
+  Tag,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
@@ -48,6 +49,12 @@ type PaymentMethod = {
   instruction: string;
   detail: string;
   needsProof: boolean;
+};
+
+// A voucher the server has already validated for this cart.
+type AppliedVoucher = {
+  code: string;
+  discount: number;
 };
 
 const PAYMENT_METHODS: PaymentMethod[] = [
@@ -119,7 +126,6 @@ function TornDivider() {
 
 export default function CheckoutPage() {
   const { lines, subtotal, count, clear } = useCart();
-  const total = subtotal;
 
   type CurrentUser = {
     id: number;
@@ -189,6 +195,119 @@ export default function CheckoutPage() {
   const [errors, setErrors] = React.useState<string[]>([]);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const errorRef = React.useRef<HTMLDivElement>(null);
+
+  // ---- Voucher / promo code ----
+  const [voucherInput, setVoucherInput] = React.useState("");
+  const [appliedVoucher, setAppliedVoucher] =
+    React.useState<AppliedVoucher | null>(null);
+  const [voucherLoading, setVoucherLoading] = React.useState(false);
+  const [voucherError, setVoucherError] = React.useState<string | null>(null);
+
+  // The discount shown here is only a preview. The server recomputes it
+  // when the order is placed and is the source of truth.
+  const discount = appliedVoucher
+    ? Math.min(appliedVoucher.discount, subtotal)
+    : 0;
+  const total = Math.max(0, subtotal - discount);
+
+  // Asks the server whether this code is valid for this user + cart.
+  const requestVoucher = async (
+    code: string,
+  ): Promise<
+    | { ok: true; discount: number; code: string }
+    | { ok: false; message: string }
+  > => {
+    try {
+      const res = await fetch("/api/vouchers/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        return {
+          ok: false,
+          message: data?.message ?? "This voucher can't be applied.",
+        };
+      }
+      return {
+        ok: true,
+        code: data.code ?? code,
+        discount: Number(data.discount) || 0,
+      };
+    } catch {
+      return {
+        ok: false,
+        message: "Couldn't check the voucher. Please try again.",
+      };
+    }
+  };
+
+  const handleApplyVoucher = async () => {
+    const code = voucherInput.trim().toUpperCase();
+    if (!code) {
+      setVoucherError("Enter a voucher code.");
+      return;
+    }
+
+    if (!currentUser) {
+      toast.error("Please log in to use a voucher");
+      openAuth("login");
+      return;
+    }
+
+    setVoucherLoading(true);
+    setVoucherError(null);
+
+    const result = await requestVoucher(code);
+
+    if (result.ok) {
+      setAppliedVoucher({ code: result.code, discount: result.discount });
+      setVoucherInput("");
+      toast.success(`Voucher applied. You save ${formatPHP(result.discount)}`);
+    } else {
+      setAppliedVoucher(null);
+      setVoucherError(result.message);
+    }
+
+    setVoucherLoading(false);
+  };
+
+  const handleRemoveVoucher = () => {
+    setAppliedVoucher(null);
+    setVoucherError(null);
+  };
+
+  // If the cart total changes after a voucher is applied (e.g. an item is
+  // removed and the minimum spend is no longer met), re-check it.
+  const appliedCodeRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    appliedCodeRef.current = appliedVoucher?.code ?? null;
+  }, [appliedVoucher]);
+
+  React.useEffect(() => {
+    const code = appliedCodeRef.current;
+    if (!code || !currentUser) return;
+
+    let cancelled = false;
+    (async () => {
+      const result = await requestVoucher(code);
+      if (cancelled) return;
+      if (result.ok) {
+        setAppliedVoucher({ code: result.code, discount: result.discount });
+      } else {
+        setAppliedVoucher(null);
+        setVoucherError(result.message);
+        toast.error("Voucher removed", { description: result.message });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
 
   const activeMethod = PAYMENT_METHODS.find((m) => m.id === payment)!;
 
@@ -263,6 +382,10 @@ export default function CheckoutPage() {
       form.append("payment_method", payment);
       form.append("subtotal", String(subtotal));
       form.append("total", String(total));
+      // Only the code is sent. The server recomputes the discount itself.
+      if (appliedVoucher) {
+        form.append("voucher_code", appliedVoucher.code);
+      }
       form.append(
         "lines",
         JSON.stringify(
@@ -291,6 +414,12 @@ export default function CheckoutPage() {
           ).flat();
           setErrors(messages);
           toast.error("Please fix the highlighted fields");
+
+          // The server rejected the voucher, so drop it from the summary.
+          if (data.errors.voucher_code) {
+            setAppliedVoucher(null);
+            setVoucherError(data.errors.voucher_code[0] ?? null);
+          }
         } else if (res.status === 401) {
           setErrors(["Please log in before placing your order."]);
           toast.error("You need to log in first");
@@ -708,6 +837,76 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
+                {/* Voucher code */}
+                <div className="mt-5">
+                  {appliedVoucher ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-[#006B3F]/30 bg-[#F8F7F4] px-3 py-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Tag className="h-4 w-4 shrink-0 text-[#006B3F]" />
+                        <div className="min-w-0">
+                          <p className="truncate font-mono text-xs font-semibold text-[#252927]">
+                            {appliedVoucher.code}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            You save {formatPHP(discount)}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveVoucher}
+                        aria-label="Remove voucher"
+                        className="rounded-full p-1.5 text-muted-foreground hover:bg-white hover:text-destructive"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <Label
+                        htmlFor="voucher"
+                        className="text-xs text-moss-500"
+                      >
+                        Voucher code
+                      </Label>
+                      <div className="mt-1 flex gap-2">
+                        <Input
+                          id="voucher"
+                          placeholder="Enter code"
+                          className="font-mono uppercase"
+                          value={voucherInput}
+                          onChange={(e) => {
+                            setVoucherInput(e.target.value);
+                            if (voucherError) setVoucherError(null);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleApplyVoucher();
+                            }
+                          }}
+                          disabled={voucherLoading}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="bg-white"
+                          onClick={handleApplyVoucher}
+                          disabled={voucherLoading || !voucherInput.trim()}
+                        >
+                          {voucherLoading ? "Checking..." : "Apply"}
+                        </Button>
+                      </div>
+                      {voucherError && (
+                        <p className="mt-1.5 flex items-start gap-1 text-[11px] text-destructive">
+                          <AlertCircle className="mt-px h-3 w-3 shrink-0" />
+                          {voucherError}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 <div className="my-4">
                   <TornDivider />
                 </div>
@@ -717,6 +916,12 @@ export default function CheckoutPage() {
                     <span>Subtotal</span>
                     <span>{formatPHP(subtotal)}</span>
                   </div>
+                  {appliedVoucher && discount > 0 && (
+                    <div className="flex justify-between text-[#006B3F]">
+                      <span>Voucher ({appliedVoucher.code})</span>
+                      <span>-{formatPHP(discount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between pt-2 text-sm font-semibold text-[#252927]">
                     <span>Total</span>
                     <span>{formatPHP(total)}</span>

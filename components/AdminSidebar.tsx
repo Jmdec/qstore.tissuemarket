@@ -13,6 +13,7 @@ import {
   ShoppingCart,
   Users,
   Settings,
+  Ticket,
   Leaf,
   Menu,
   X,
@@ -46,6 +47,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Hero Banner", href: "/admin/hero-banner", icon: Images },
   { label: "Institutional", href: "/admin/institutional", icon: Package },
   { label: "Shop Categories", href: "/admin/categories-page", icon: Tag },
+  { label: "Vouchers", href: "/admin/vouchers", icon: Ticket },
   {
     label: "Orders",
     href: "/admin/orders",
