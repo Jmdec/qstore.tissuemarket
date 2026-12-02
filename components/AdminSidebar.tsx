@@ -121,7 +121,7 @@ export function AdminSidebar() {
       // Hard navigation — bypasses Next's client router cache entirely,
       // guaranteeing the browser re-requests /login and middleware re-runs
       // on any subsequent /admin visit.
-      window.location.href = "/login";
+      window.location.href = "/";
     }
   }
 
