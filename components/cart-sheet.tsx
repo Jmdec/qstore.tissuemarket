@@ -1,3 +1,4 @@
+// File: components/cart-sheet.tsx
 "use client";
 
 import * as React from "react";
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { LinePrice } from "@/components/line-price";
 import { useCart } from "@/context/cart-context";
 import { formatPHP } from "@/lib/utils";
 
@@ -37,7 +39,7 @@ export function CartSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { lines, removeItem, setQty, subtotal, count } = useCart();
+  const { lines, removeItem, setQty, subtotal, savings, count } = useCart();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -106,9 +108,12 @@ export function CartSheet({
                           <Plus className="h-3 w-3" />
                         </button>
                       </div>
-                      <span className="text-sm font-semibold text-moss-900">
-                        {formatPHP(line.product.price * line.qty)}
-                      </span>
+                      <LinePrice
+                        product={line.product}
+                        qty={line.qty}
+                        showPercent
+                        className="text-sm font-semibold text-moss-900"
+                      />
                     </div>
                   </div>
                   <button
@@ -124,6 +129,14 @@ export function CartSheet({
 
             <SheetFooter>
               <Separator />
+              {savings > 0 && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">You save</span>
+                  <span className="font-semibold text-green-700">
+                    -{formatPHP(savings)}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between py-1">
                 <span className="text-sm text-muted-foreground">Subtotal</span>
                 <span className="font-display text-xl font-semibold text-moss-900">

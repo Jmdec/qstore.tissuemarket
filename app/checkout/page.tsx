@@ -1,3 +1,4 @@
+// File: app/checkout/page.tsx
 "use client";
 
 import * as React from "react";
@@ -21,7 +22,8 @@ import { Footer } from "@/components/footer";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { useCart } from "@/context/cart-context";
+import { LinePrice } from "@/components/line-price";
+import { useCart, unitPrice } from "@/context/cart-context";
 import { formatPHP } from "@/lib/utils";
 import { toast } from "sonner";
 import { AuthDialog } from "@/components/auth-dialog";
@@ -125,7 +127,10 @@ function TornDivider() {
 }
 
 export default function CheckoutPage() {
-  const { lines, subtotal, count, clear } = useCart();
+  // subtotal = what the customer pays for the items (sale prices applied).
+  // originalSubtotal / savings are only used to show the bulk discount.
+  const { lines, subtotal, originalSubtotal, savings, count, clear } =
+    useCart();
 
   type CurrentUser = {
     id: number;
@@ -204,7 +209,8 @@ export default function CheckoutPage() {
   const [voucherError, setVoucherError] = React.useState<string | null>(null);
 
   // The discount shown here is only a preview. The server recomputes it
-  // when the order is placed and is the source of truth.
+  // when the order is placed and is the source of truth. The voucher is
+  // applied on top of the already-discounted subtotal.
   const discount = appliedVoucher
     ? Math.min(appliedVoucher.discount, subtotal)
     : 0;
@@ -389,9 +395,10 @@ export default function CheckoutPage() {
       form.append("zip", zip);
       form.append("phone", phone);
       form.append("payment_method", payment);
+      // Display values only. The server recomputes prices, the bulk
+      // discount and the voucher from its own data.
       form.append("subtotal", String(subtotal));
       form.append("total", String(total));
-      // Only the code is sent. The server recomputes the discount itself.
       if (appliedVoucher) {
         form.append("voucher_code", appliedVoucher.code);
       }
@@ -401,7 +408,7 @@ export default function CheckoutPage() {
           lines.map((line) => ({
             id: line.product.id,
             name: line.product.name,
-            price: line.product.price,
+            price: unitPrice(line.product),
             qty: line.qty,
           })),
         ),
@@ -842,9 +849,12 @@ export default function CheckoutPage() {
                       <span className="min-w-0 flex-1 truncate font-mono text-xs text-[#252927]">
                         {line.product.name}
                       </span>
-                      <span className="shrink-0 font-mono text-xs font-medium text-[#252927]">
-                        {formatPHP(line.product.price * line.qty)}
-                      </span>
+                      <LinePrice
+                        product={line.product}
+                        qty={line.qty}
+                        showPercent
+                        className="shrink-0 font-mono text-xs font-medium text-[#252927]"
+                      />
                     </div>
                   ))}
                 </div>
@@ -926,8 +936,14 @@ export default function CheckoutPage() {
                 <div className="space-y-1.5 font-mono text-xs">
                   <div className="flex justify-between text-[#252927]/70">
                     <span>Subtotal</span>
-                    <span>{formatPHP(subtotal)}</span>
+                    <span>{formatPHP(originalSubtotal)}</span>
                   </div>
+                  {savings > 0 && (
+                    <div className="flex justify-between text-[#006B3F]">
+                      <span>Sale discount</span>
+                      <span>-{formatPHP(savings)}</span>
+                    </div>
+                  )}
                   {appliedVoucher && discount > 0 && (
                     <div className="flex justify-between text-[#006B3F]">
                       <span>Voucher ({appliedVoucher.code})</span>
