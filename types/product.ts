@@ -10,7 +10,7 @@ export type Product = {
   name: string;
   brand: string;
   category: Category;
-  price: number;
+  price: number; // always the BASE price, never the discounted one
   originalPrice: number | null;
   rating: number;
   reviews: number;
@@ -24,6 +24,12 @@ export type Product = {
   promoStart: string | null; // ISO date, e.g. "2026-08-01"
   promoEnd: string | null; // ISO date, e.g. "2026-08-15"
   totalOrders?: number; // only present on the best-sellers response
+
+  // Added by the API (DiscountPricing) only while a Bulk Discount is live.
+  // `price` is never changed; these are extra read-only fields.
+  salePrice?: number | null;
+  discountPercent?: number | null;
+  discountName?: string | null;
 };
 
 // Sections shown in the UI (tabs, navbar strip), in display order.

@@ -21,6 +21,7 @@ import {
 import { SectionCleanBackground } from "@/components/section-wave-background";
 import { CATEGORIES, type Product } from "@/types/product";
 import { getBrandTypes, getProductType } from "@/lib/product-types";
+import { getPricing } from "@/lib/pricing";
 
 const ALL = "All items" as const;
 
@@ -232,9 +233,13 @@ export function ShopSection() {
         if (!type || !selectedForBrand.includes(type)) return false;
       }
 
-      if (p.price > filters.maxPrice) return false;
+      // Use the effective price (sale price while a Bulk Discount is live).
+      // `strike` is set for both a live discount and a manual original price.
+      const { current, strike } = getPricing(p);
+
+      if (current != null && current > filters.maxPrice) return false;
       if (filters.inStockOnly && !p.inStock) return false;
-      if (filters.onSaleOnly && !p.originalPrice) return false;
+      if (filters.onSaleOnly && strike == null) return false;
       return true;
     });
 

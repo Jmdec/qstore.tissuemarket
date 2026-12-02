@@ -12,6 +12,7 @@ import type { Product } from "@/types/product";
 import { useCart } from "@/context/cart-context";
 import { formatPHP } from "@/lib/utils";
 import { buildProductHref } from "@/lib/slug";
+import { getPricing } from "@/lib/pricing";
 
 const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "";
 const PLACEHOLDER_IMAGE = "/products/placeholder.jpg";
@@ -47,6 +48,9 @@ export function ProductCard({ product }: { product: Product }) {
   const { lines, addItem, setQty } = useCart();
   const soldOut = !product.inStock || product.stock <= 0;
   const visibleTag = getVisibleTag(product.tag);
+
+  // Effective price (sale price while a Bulk Discount is live).
+  const pricing = getPricing(product);
 
   // Quantity actually in the cart right now (0 if not added yet).
   const line = lines.find((l) => l.product.id === product.id);
@@ -146,7 +150,7 @@ export function ProductCard({ product }: { product: Product }) {
           </span>
         )}
 
-        {/* Only "Bundle" shows a badge. Other tags are hidden. */}
+        {/* Only "Bundle" shows a tag badge. Other tags are hidden. */}
         {visibleTag && !soldOut && (
           <Badge
             className={`absolute left-2 top-2 z-10 capitalize sm:left-3 sm:top-3 ${
@@ -154,6 +158,16 @@ export function ProductCard({ product }: { product: Product }) {
             }`}
           >
             {visibleTag}
+          </Badge>
+        )}
+
+        {/* Bulk Discount badge (top-right so it never overlaps the tag). */}
+        {pricing.percent != null && !soldOut && (
+          <Badge
+            title={product.discountName ?? "Discount"}
+            className="absolute right-2 top-2 z-10 border-transparent bg-red-600 text-white sm:right-3 sm:top-3"
+          >
+            -{pricing.percent}%
           </Badge>
         )}
       </div>
@@ -173,16 +187,17 @@ export function ProductCard({ product }: { product: Product }) {
         </h3>
 
         {/* Price sits below the name, with extra space above it
-            (adjust mt-3 to mt-2 / mt-4 to taste). */}
+            (adjust mt-3 to mt-2 / mt-4 to taste). Shows the sale price and
+            the struck-through base price while a discount is live. */}
         <div className="mt-3 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          {product.price != null && (
+          {pricing.current != null && (
             <span className="rounded-md bg-yellow-300 px-1.5 py-0.5 font-display text-sm font-semibold text-moss-950">
-              {formatPHP(product.price)}
+              {formatPHP(pricing.current)}
             </span>
           )}
-          {product.originalPrice && (
+          {pricing.strike != null && (
             <span className="text-xs text-muted-foreground line-through">
-              {formatPHP(product.originalPrice)}
+              {formatPHP(pricing.strike)}
             </span>
           )}
         </div>

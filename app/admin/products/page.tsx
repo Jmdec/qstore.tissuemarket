@@ -14,9 +14,11 @@ import {
   ChevronRight,
   Loader2,
   Sparkles,
+  Percent,
 } from "lucide-react";
 
 import { AdminSidebar } from "@/components/AdminSidebar";
+import { DiscountCampaignsDialog } from "@/components/admin/discount-campaigns-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -70,7 +72,7 @@ type AdminProduct = {
   name: string;
   brand: string;
   category: Category;
-  price: number | null; // optional — may be empty
+  price: number | null; // optional — may be empty. Always the BASE price.
   originalPrice?: number | null;
   rating: number;
   reviews: number;
@@ -83,6 +85,11 @@ type AdminProduct = {
   isPromo?: boolean;
   promoStart?: string | null; // ISO date string, e.g. "2026-08-01"
   promoEnd?: string | null; // ISO date string, e.g. "2026-08-15"
+  // Added by the API (DiscountPricing) while a Bulk Discount is live.
+  // `price` is never changed, these are extra read-only fields.
+  salePrice?: number | null;
+  discountPercent?: number | null;
+  discountName?: string | null;
 };
 
 type ProductFormState = {
@@ -170,6 +177,49 @@ function formatPromoRange(product: AdminProduct): string {
   return `From ${fmt(product.promoStart!)}`;
 }
 
+// Price display shared by the table, the mobile cards and the view dialog.
+// While a Bulk Discount is live: sale price, struck-through base price and a
+// "-10%" badge. Otherwise: the base price (plus the manual original price).
+function PriceDisplay({ product }: { product: AdminProduct }) {
+  if (product.price == null) {
+    return <span className="font-medium text-moss-900">—</span>;
+  }
+
+  const onSale = product.salePrice != null && product.discountPercent != null;
+
+  if (onSale) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span className="font-medium text-moss-900">
+          {formatPHP(product.salePrice!)}
+        </span>
+        <span className="text-xs text-muted-foreground line-through">
+          {formatPHP(product.price)}
+        </span>
+        <Badge
+          className="border-transparent bg-yellow-300 px-1.5 py-0 text-[10px] text-moss-950"
+          title={product.discountName ?? "Bulk discount"}
+        >
+          -{product.discountPercent}%
+        </Badge>
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <span className="font-medium text-moss-900">
+        {formatPHP(product.price)}
+      </span>
+      {product.originalPrice && (
+        <span className="text-xs text-muted-foreground line-through">
+          {formatPHP(product.originalPrice)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -190,6 +240,9 @@ export default function AdminProductsPage() {
   // delete confirmation
   const [deleteProduct, setDeleteProduct] = useState<AdminProduct | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // bulk discounts dialog
+  const [isDiscountsOpen, setIsDiscountsOpen] = useState(false);
 
   async function fetchProducts() {
     setIsLoading(true);
@@ -274,6 +327,7 @@ export default function AdminProductsPage() {
       name: product.name,
       brand: product.brand,
       category: product.category,
+      // Always the BASE price, never the discounted one.
       price: product.price != null ? String(product.price) : "",
       originalPrice: product.originalPrice ? String(product.originalPrice) : "",
       stock: String(product.stock ?? (product.inStock ? 10 : 0)),
@@ -427,10 +481,20 @@ export default function AdminProductsPage() {
               {products.length} products in your catalog.
             </p>
           </div>
-          <Button onClick={openAddDialog} className="gap-1.5">
-            <Plus className="h-4 w-4" />
-            Add Product
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setIsDiscountsOpen(true)}
+              className="gap-1.5"
+            >
+              <Percent className="h-4 w-4" />
+              Bulk Discounts
+            </Button>
+            <Button onClick={openAddDialog} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              Add Product
+            </Button>
+          </div>
         </div>
 
         {/* Filters */}
@@ -532,16 +596,7 @@ export default function AdminProductsPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <span className="font-medium text-moss-900">
-                          {product.price != null
-                            ? formatPHP(product.price)
-                            : "—"}
-                        </span>
-                        {product.originalPrice && (
-                          <span className="ml-1.5 text-xs text-muted-foreground line-through">
-                            {formatPHP(product.originalPrice)}
-                          </span>
-                        )}
+                        <PriceDisplay product={product} />
                       </TableCell>
                       <TableCell>
                         <button
@@ -687,14 +742,9 @@ export default function AdminProductsPage() {
                     </div>
 
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <span className="text-sm font-medium text-moss-900">
-                        {product.price != null ? formatPHP(product.price) : "—"}
+                      <span className="text-sm">
+                        <PriceDisplay product={product} />
                       </span>
-                      {product.originalPrice && (
-                        <span className="text-xs text-muted-foreground line-through">
-                          {formatPHP(product.originalPrice)}
-                        </span>
-                      )}
                       <button
                         onClick={() => handleToggleStock(product)}
                         className={cn(
@@ -792,6 +842,13 @@ export default function AdminProductsPage() {
           </div>
         )}
       </main>
+
+      {/* Bulk discounts dialog */}
+      <DiscountCampaignsDialog
+        open={isDiscountsOpen}
+        onOpenChange={setIsDiscountsOpen}
+        onChanged={fetchProducts}
+      />
 
       {/* Add / Edit dialog */}
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
@@ -1105,13 +1162,32 @@ export default function AdminProductsPage() {
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {viewProduct.price != null && (
                     <Badge className="border-transparent bg-yellow-300 text-moss-950">
-                      {formatPHP(viewProduct.price)}
+                      {formatPHP(viewProduct.salePrice ?? viewProduct.price)}
                     </Badge>
                   )}
-                  {viewProduct.originalPrice && (
-                    <span className="text-xs text-muted-foreground line-through">
-                      {formatPHP(viewProduct.originalPrice)}
-                    </span>
+                  {viewProduct.salePrice != null &&
+                  viewProduct.price != null ? (
+                    <>
+                      <span className="text-xs text-muted-foreground line-through">
+                        {formatPHP(viewProduct.price)}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className="border-yellow-300 text-moss-800"
+                        title={viewProduct.discountName ?? undefined}
+                      >
+                        -{viewProduct.discountPercent}%
+                        {viewProduct.discountName
+                          ? ` · ${viewProduct.discountName}`
+                          : ""}
+                      </Badge>
+                    </>
+                  ) : (
+                    viewProduct.originalPrice && (
+                      <span className="text-xs text-muted-foreground line-through">
+                        {formatPHP(viewProduct.originalPrice)}
+                      </span>
+                    )
                   )}
                   <Badge
                     variant="outline"
