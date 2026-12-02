@@ -3,9 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 // PUT    /api/admin/vouchers/:id -> Laravel PUT    /admin/vouchers/:id
 // DELETE /api/admin/vouchers/:id -> Laravel DELETE /admin/vouchers/:id
 
-// `params` is a Promise in Next 15 and a plain object in Next 14;
-// awaiting it works for both.
-type RouteContext = { params: Promise<{ id: string }> | { id: string } };
+// Next 15+: `params` is a Promise.
+type RouteContext = { params: Promise<{ id: string }> };
 
 function getConfig(request: NextRequest) {
   return {
