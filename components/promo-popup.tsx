@@ -24,8 +24,6 @@ import { buildPromoHref } from "@/lib/slug";
 
 const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "";
 
-// How many promos to show (the popup shows up to this many, newest first).
-const MAX_PROMOS = 20;
 // Delay before the popup appears after page load.
 const OPEN_DELAY_MS = 800;
 // Resets on every refresh, so the popup shows again after reloading.
@@ -144,10 +142,8 @@ export function PromoPopup() {
               ? data.data
               : [];
 
-        const live = list
-          .filter(isPromoActive)
-          .sort(sortLatest)
-          .slice(0, MAX_PROMOS);
+        // All active promos, newest first.
+        const live = list.filter(isPromoActive).sort(sortLatest);
 
         if (cancelled) return;
         setPromos(live);
@@ -252,7 +248,7 @@ export function PromoPopup() {
                   <ChevronLeft className="h-4 w-4" />
                 </button>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex max-h-12 min-w-0 flex-wrap items-center justify-center gap-1.5 overflow-y-auto">
                   {promos.map((p, i) => (
                     <button
                       key={p.id}
