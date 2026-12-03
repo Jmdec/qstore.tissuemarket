@@ -38,11 +38,18 @@ function HeroWaveBackground() {
   return (
     <div
       className="pointer-events-none absolute inset-0 -z-10"
-      style={{
-        background: "linear-gradient(135deg, #52C86C 0%, #2DB45E 100%)",
-      }}
       aria-hidden="true"
-    />
+    >
+      <Image
+        src="/BACKGROUND%202.png"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        unoptimized
+        className="object-cover"
+      />
+    </div>
   );
 }
 

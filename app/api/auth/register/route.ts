@@ -1,16 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sendRegisterOtpEmail } from "@/lib/register-otp-email";
+import {
+  createRegisterOtpSession,
+  REGISTER_OTP_RESEND_SECONDS,
+  REGISTER_OTP_TTL_SECONDS,
+} from "@/lib/register-otp";
 
 export async function POST(request: NextRequest) {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
-
-  if (!apiUrl) {
-    return NextResponse.json(
-      { message: "NEXT_PUBLIC_API_URL is not configured." },
-      { status: 500 },
-    );
-  }
-
-  let body: unknown;
+  let body: Record<string, unknown>;
   try {
     body = await request.json();
   } catch {
@@ -20,47 +17,65 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  let laravelResponse: Response;
-  try {
-    laravelResponse = await fetch(`${apiUrl}/register`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
-  } catch {
+  const {
+    first_name,
+    last_name,
+    email,
+    phone,
+    password,
+    password_confirmation,
+  } = body as Record<string, string | undefined>;
+
+  const errors: Record<string, string[]> = {};
+  if (!first_name?.trim()) errors.first_name = ["First name is required."];
+  if (!last_name?.trim()) errors.last_name = ["Last name is required."];
+  if (!email || !/^\S+@\S+\.\S+$/.test(email))
+    errors.email = ["A valid email is required."];
+  if (!phone || !/^\d{1,15}$/.test(phone))
+    errors.phone = ["A valid phone number is required."];
+  if (!password || password.length < 8)
+    errors.password = ["Password must be at least 8 characters."];
+  else if (password !== password_confirmation)
+    errors.password = ["Passwords do not match."];
+
+  if (Object.keys(errors).length) {
     return NextResponse.json(
-      { message: "Could not reach the server. Please try again." },
-      { status: 502 },
+      { message: "Validation failed.", errors },
+      { status: 422 },
     );
   }
 
-  const data = await laravelResponse.json().catch(() => ({}));
+  const normalizedEmail = String(email).trim().toLowerCase();
 
-  if (!laravelResponse.ok) {
-    // Pass through validation errors / status as-is (e.g. 422)
-    return NextResponse.json(data, { status: laravelResponse.status });
-  }
-
-  const response = NextResponse.json(
-    { message: data.message, user: data.user },
-    { status: laravelResponse.status },
-  );
-
-  // Store the Sanctum token server-side in an httpOnly cookie.
-  // Never localStorage — this keeps the token inaccessible to client JS.
-  if (data.token) {
-    response.cookies.set("auth_token", data.token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+  try {
+    const otp = await createRegisterOtpSession(normalizedEmail, {
+      first_name: first_name!.trim(),
+      last_name: last_name!.trim(),
+      email: normalizedEmail,
+      phone,
+      password,
+      password_confirmation,
     });
+
+    await sendRegisterOtpEmail(
+      normalizedEmail,
+      otp,
+      REGISTER_OTP_TTL_SECONDS / 60,
+    );
+  } catch (e) {
+    console.error("Failed to send register OTP", e);
+    return NextResponse.json(
+      {
+        message: "We could not send the verification email. Please try again.",
+      },
+      { status: 500 },
+    );
   }
 
-  return response;
+  return NextResponse.json({
+    message: "We sent a 6-digit code to your email.",
+    requires_verification: true,
+    email: normalizedEmail,
+    resend_in: REGISTER_OTP_RESEND_SECONDS,
+  });
 }

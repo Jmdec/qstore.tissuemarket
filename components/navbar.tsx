@@ -196,6 +196,7 @@ export function Navbar() {
       setUser(null);
       clear();
       toast.success("Logged out successfully");
+      router.replace("/");
       router.refresh();
     } catch {
       toast.error("Could not reach the server. Please try again.");

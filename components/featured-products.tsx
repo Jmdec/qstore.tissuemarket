@@ -529,8 +529,17 @@ export function FeaturedProducts() {
     // popup's buttons; scroll-mt-20 leaves room for the sticky navbar.
     <section
       id="special-promos"
-      className="relative w-full scroll-mt-20 overflow-hidden bg-[#00A552]"
+      className="relative isolate w-full scroll-mt-20 overflow-hidden"
     >
+      <Image
+        src="/BACKGROUND%202.png"
+        alt=""
+        fill
+        sizes="100vw"
+        unoptimized
+        aria-hidden="true"
+        className="-z-10 object-cover"
+      />
       <div className="container py-6 sm:py-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3 sm:mb-4">
           <div>

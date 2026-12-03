@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Navbar } from "@/components/navbar";
@@ -325,7 +326,18 @@ export default function ShopPage() {
       <Navbar />
       <main className="flex-1">
         {/* Hero banner — Quanta Green (#00A552) */}
-        <section className="bg-[#00A552]">
+        {/* Hero banner — background image */}
+        <section className="relative isolate overflow-hidden">
+          <Image
+            src="/BACKGROUND%202.png"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            unoptimized
+            aria-hidden="true"
+            className="-z-10 object-cover"
+          />
           <div className="container flex flex-col items-start justify-between gap-6 py-10 sm:flex-row sm:items-end sm:py-12">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wide text-white/80">
