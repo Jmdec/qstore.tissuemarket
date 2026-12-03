@@ -32,6 +32,18 @@ const AUTO_SLIDE_INTERVAL = 5000;
 // and reports its real dimensions.
 const FALLBACK_ASPECT_RATIO = 2.4;
 
+// Thin, crisp white outline around the logo shape (4 x 1px, no blur) plus a
+// very subtle soft edge. Not a glow.
+// Tune: thinner -> lower the alpha (0.9 -> 0.7); thicker -> 1px -> 1.5px / 2px;
+// softer -> raise the last drop-shadow blur (3px -> 5px).
+const LOGO_OUTLINE_FILTER = [
+  "drop-shadow(1px 0 0 rgba(255,255,255,0.9))",
+  "drop-shadow(-1px 0 0 rgba(255,255,255,0.9))",
+  "drop-shadow(0 1px 0 rgba(255,255,255,0.9))",
+  "drop-shadow(0 -1px 0 rgba(255,255,255,0.9))",
+  "drop-shadow(0 0 3px rgba(255,255,255,0.35))",
+].join(" ");
+
 // Smooth diagonal green gradient, sampled from the reference image
 // (lighter green top-left → deeper green bottom-right).
 function HeroWaveBackground() {
@@ -41,7 +53,7 @@ function HeroWaveBackground() {
       aria-hidden="true"
     >
       <Image
-        src="/BACKGROUND%202.png"
+        src="/BACKGROUND-2.png"
         alt=""
         fill
         priority
@@ -222,14 +234,9 @@ export function Hero() {
               height={160}
               priority
               className="h-auto w-full max-w-[280px]"
-              style={{
-                // White outline so the green logo stands out on the green bg.
-                filter:
-                  "drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 0 6px rgba(255,255,255,0.7))",
-              }}
+              style={{ filter: LOGO_OUTLINE_FILTER }}
             />
           </h1>
-
           <p className="mt-4 max-w-sm text-sm font-semibold leading-relaxed text-[#06301a]">
             Shop your everyday essentials from your trusted brands. Find
             products that are eco-friendly, affordable, and reliable.
