@@ -15,6 +15,7 @@ import {
   Loader2,
   Sparkles,
   Percent,
+  X,
 } from "lucide-react";
 
 import { AdminSidebar } from "@/components/AdminSidebar";
@@ -100,7 +101,7 @@ type ProductFormState = {
   price: string;
   originalPrice: string;
   stock: string;
-  tag: string; // "" | Best Seller | New | Bundle | Eco
+  tag: string; // "" = no tag, otherwise any tag name
   blurb: string;
   imageFile: File | null;
   imagePreview: string; // existing image url (resolved) or object URL preview
@@ -125,8 +126,6 @@ const EMPTY_FORM: ProductFormState = {
   promoStart: "",
   promoEnd: "",
 };
-
-const TAG_OPTIONS = ["Best Seller", "New", "Bundle", "Eco"];
 
 // Resolves an image path coming back from the API (relative, e.g.
 // "/products/foo.jpg") into a fully-qualified URL the <Image> component
@@ -234,6 +233,11 @@ export default function AdminProductsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // tags — loaded from the products table (distinct values), no tags table.
+  const [tags, setTags] = useState<string[]>([]);
+  const [isAddingTag, setIsAddingTag] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+
   // view dialog
   const [viewProduct, setViewProduct] = useState<AdminProduct | null>(null);
 
@@ -278,6 +282,22 @@ export default function AdminProductsPage() {
     }
   }
 
+  async function fetchTags() {
+    try {
+      const res = await fetch("/api/products/tags");
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setTags(Array.isArray(data?.tags) ? data.tags : []);
+    } catch {
+      toast.error("Failed to load tags");
+    }
+  }
+
+  // Load the tag list once on mount.
+  useEffect(() => {
+    fetchTags();
+  }, []);
+
   // Re-fetch from the server whenever search/category changes (debounced
   // slightly on search so we don't hammer the API on every keystroke).
   useEffect(() => {
@@ -292,6 +312,14 @@ export default function AdminProductsPage() {
     () => (Array.isArray(products) ? products : []),
     [products],
   );
+
+  // Tag options for the dropdown: everything from the server, plus the
+  // form's current tag in case it was just typed and isn't saved yet.
+  const tagOptions = useMemo(() => {
+    const names = [...tags];
+    if (form.tag && !names.includes(form.tag)) names.push(form.tag);
+    return names;
+  }, [tags, form.tag]);
 
   // Pagination — 10 rows per page
   const PAGE_SIZE = 10;
@@ -317,6 +345,8 @@ export default function AdminProductsPage() {
   function openAddDialog() {
     setFormMode("add");
     setForm(EMPTY_FORM);
+    setIsAddingTag(false);
+    setNewTagName("");
     setIsFormOpen(true);
   }
 
@@ -339,6 +369,8 @@ export default function AdminProductsPage() {
       promoStart: product.promoStart ?? "",
       promoEnd: product.promoEnd ?? "",
     });
+    setIsAddingTag(false);
+    setNewTagName("");
     setIsFormOpen(true);
   }
 
@@ -350,6 +382,49 @@ export default function AdminProductsPage() {
       imageFile: file,
       imagePreview: URL.createObjectURL(file),
     }));
+  }
+
+  // No API call here — the new tag is only selected on the form and gets
+  // saved together with the product.
+  function handleAddTag() {
+    const name = newTagName.trim();
+    if (!name) return;
+
+    // Reuse an existing tag (case-insensitive) or add the new one locally.
+    const existing = tags.find((t) => t.toLowerCase() === name.toLowerCase());
+    const finalName = existing ?? name;
+
+    if (!existing) {
+      setTags((prev) =>
+        [...prev, finalName].sort((a, b) => a.localeCompare(b)),
+      );
+    }
+    setForm((f) => ({ ...f, tag: finalName }));
+    setNewTagName("");
+    setIsAddingTag(false);
+  }
+
+  async function handleDeleteTag(name: string) {
+    if (
+      !window.confirm(
+        `Remove the "${name}" tag? Products using it will have no tag.`,
+      )
+    )
+      return;
+
+    try {
+      const res = await fetch(
+        `/api/products/tags?name=${encodeURIComponent(name)}`,
+        { method: "DELETE" },
+      );
+      if (!res.ok) throw new Error("Failed to remove tag");
+      setTags((prev) => prev.filter((t) => t !== name));
+      setForm((f) => (f.tag === name ? { ...f, tag: "" } : f));
+      toast.success("Tag removed.");
+      await fetchProducts();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to remove tag");
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -371,6 +446,14 @@ export default function AdminProductsPage() {
       return;
     }
 
+    // If a new tag was typed in the inline box but "Add" was never clicked,
+    // use it anyway so it isn't silently dropped on save.
+    const pendingTag = isAddingTag ? newTagName.trim() : "";
+    const tagToSave = pendingTag
+      ? (tags.find((t) => t.toLowerCase() === pendingTag.toLowerCase()) ??
+        pendingTag)
+      : form.tag;
+
     setIsSubmitting(true);
 
     try {
@@ -381,7 +464,7 @@ export default function AdminProductsPage() {
       body.append("price", form.price);
       if (form.originalPrice) body.append("originalPrice", form.originalPrice);
       body.append("stock", form.stock);
-      if (form.tag) body.append("tag", form.tag);
+      if (tagToSave) body.append("tag", tagToSave);
       body.append("blurb", form.blurb);
       if (form.imageFile) body.append("image", form.imageFile);
 
@@ -406,7 +489,8 @@ export default function AdminProductsPage() {
 
       toast.success(formMode === "add" ? "Product added." : "Product updated.");
       setIsFormOpen(false);
-      await fetchProducts();
+      // Refresh tags too so the dropdown matches what's actually saved.
+      await Promise.all([fetchProducts(), fetchTags()]);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to save product",
@@ -458,6 +542,8 @@ export default function AdminProductsPage() {
       setProducts((prev) => prev.filter((p) => p.id !== deleteProduct.id));
       toast.success("Product deleted.");
       setDeleteProduct(null);
+      // A deleted product may have been the last one using its tag.
+      fetchTags();
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to delete product",
@@ -1016,24 +1102,103 @@ export default function AdminProductsPage() {
                   <Label htmlFor="tag">Tag</Label>
                   <Select
                     value={form.tag || "none"}
-                    onValueChange={(v) =>
-                      setForm((f) => ({ ...f, tag: v === "none" ? "" : v }))
-                    }
+                    onValueChange={(v) => {
+                      if (v === "__new__") {
+                        setIsAddingTag(true);
+                        return;
+                      }
+                      setForm((f) => ({ ...f, tag: v === "none" ? "" : v }));
+                    }}
                   >
                     <SelectTrigger id="tag">
                       <SelectValue placeholder="None" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">None</SelectItem>
-                      {TAG_OPTIONS.map((t) => (
+                      {tagOptions.map((t) => (
                         <SelectItem key={t} value={t}>
                           {t}
                         </SelectItem>
                       ))}
+                      <SelectItem
+                        value="__new__"
+                        className="font-medium text-moss-700"
+                      >
+                        + Add new tag…
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
+
+              {/* Inline "new tag" input */}
+              {isAddingTag && (
+                <div className="flex items-center gap-2 rounded-xl border border-moss-200 bg-moss-50/60 p-3">
+                  <Input
+                    autoFocus
+                    value={newTagName}
+                    maxLength={50}
+                    placeholder="New tag name, e.g. Limited"
+                    onChange={(e) => setNewTagName(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter must not submit the whole product form
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddTag();
+                      }
+                      if (e.key === "Escape") {
+                        e.stopPropagation();
+                        setIsAddingTag(false);
+                        setNewTagName("");
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleAddTag}
+                    disabled={!newTagName.trim()}
+                  >
+                    Add
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setIsAddingTag(false);
+                      setNewTagName("");
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              )}
+
+              {/* Manage tags */}
+              {tags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-muted-foreground">
+                    Manage tags:
+                  </span>
+                  {tags.map((t) => (
+                    <span
+                      key={t}
+                      className="inline-flex items-center gap-1 rounded-full border border-moss-200 bg-white px-2 py-0.5 text-[11px] text-moss-700"
+                    >
+                      {t}
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTag(t)}
+                        className="text-muted-foreground hover:text-red-600"
+                        aria-label={`Remove tag ${t}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="grid gap-1.5">
                 <Label htmlFor="blurb">Description</Label>
