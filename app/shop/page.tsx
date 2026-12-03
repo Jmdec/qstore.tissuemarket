@@ -1,3 +1,4 @@
+// File: app/shop/page.tsx
 "use client";
 
 import * as React from "react";
@@ -25,6 +26,7 @@ import {
 import { CATEGORIES, CATEGORY_LABELS, type Product } from "@/types/product";
 import { buildProductHref } from "@/lib/slug";
 import { getBrandTypes, getProductType } from "@/lib/product-types";
+import { fetchScorer, type Scorer } from "@/lib/interests";
 
 const ALL = "All Items" as const;
 
@@ -143,6 +145,9 @@ export default function ShopPage() {
     "loading",
   );
 
+  // Personalization: null means default order (no consent or no history).
+  const [scorer, setScorer] = React.useState<Scorer | null>(null);
+
   const [searchInput, setSearchInput] = React.useState(
     () => searchParams.get("search") ?? "",
   );
@@ -164,6 +169,22 @@ export default function ShopPage() {
   const searchParam = searchParams.get("search") ?? "";
   const categoryParam = searchParams.get("category");
   const brandParam = searchParams.get("brand");
+
+  // Load the visitor's interest scores, and reload them whenever they
+  // change their cookie choice.
+  React.useEffect(() => {
+    let cancelled = false;
+    const update = async () => {
+      const s = await fetchScorer();
+      if (!cancelled) setScorer(() => s);
+    };
+    update();
+    window.addEventListener("consent-change", update);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("consent-change", update);
+    };
+  }, []);
 
   // Keep the search box, active category tab, and brand filter in sync with
   // the URL whenever it changes — covers both initial load and clicking
@@ -299,17 +320,20 @@ export default function ShopPage() {
       return true;
     });
 
-    // Push out-of-stock products to the end without disturbing the relative
-    // order within each group (in-stock items stay in their original order,
-    // same for out-of-stock ones).
+    // Order: in-stock first, then (when the visitor has consented and has
+    // history) products from their favorite categories and brands, then the
+    // original order. Without a scorer every score is 0, so the order is
+    // exactly what it was before.
     return result
-      .map((p, i) => ({ p, i }))
+      .map((p, i) => ({ p, i, score: scorer ? scorer(p) : 0 }))
       .sort((a, b) => {
         const stockDiff = Number(b.p.inStock) - Number(a.p.inStock);
-        return stockDiff !== 0 ? stockDiff : a.i - b.i;
+        if (stockDiff !== 0) return stockDiff;
+        if (b.score !== a.score) return b.score - a.score;
+        return a.i - b.i;
       })
       .map(({ p }) => p);
-  }, [products, active, filters, searchInput]);
+  }, [products, active, filters, searchInput, scorer]);
 
   // Pagination. Clamp so a stale ?page=99 just shows the last page.
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));

@@ -1,3 +1,4 @@
+// File: components/product-card.tsx
 "use client";
 
 import Link from "next/link";
@@ -13,6 +14,7 @@ import { useCart } from "@/context/cart-context";
 import { formatPHP } from "@/lib/utils";
 import { buildProductHref } from "@/lib/slug";
 import { getPricing } from "@/lib/pricing";
+import { recordEvent } from "@/lib/interests";
 
 const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "";
 const PLACEHOLDER_IMAGE = "/products/placeholder.jpg";
@@ -111,6 +113,9 @@ export function ProductCard({ product }: { product: Product }) {
     } else {
       setQty(product.id, pendingQty);
     }
+
+    // Personalization signal (no-op unless the visitor consented).
+    recordEvent(product, "add_to_cart");
 
     toast.success(
       cartQty > 0

@@ -1,3 +1,4 @@
+// File: app/layout.tsx
 import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
@@ -5,6 +6,7 @@ import { CartProvider } from "@/context/cart-context";
 import LoadingAnimated from "@/components/LoadingAnimated";
 import { Toaster } from "@/components/ui/sonner";
 import { NotificationPromptBanner } from "@/components/notification-prompt-banner";
+import { CookieConsent } from "@/components/cookie-consent";
 import { CursorTissueTrail } from "@/components/cursor-tissue-trail";
 // import { PwaUpdateNotifier } from "@/components/pwa-update-notifier";
 import { PointerEventsGuard } from "@/components/pointer-events-guard";
@@ -65,6 +67,7 @@ export default async function RootLayout({
         <PointerEventsGuard />
         {/* <PwaUpdateNotifier /> */}
         <NotificationPromptBanner />
+        <CookieConsent />
       </body>
     </html>
   );

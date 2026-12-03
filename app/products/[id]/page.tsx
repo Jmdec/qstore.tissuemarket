@@ -1,3 +1,4 @@
+// File: app/product/[id]/page.tsx
 "use client";
 
 import * as React from "react";
@@ -21,6 +22,7 @@ import { formatPHP } from "@/lib/utils";
 import type { Product } from "@/types/product";
 import { useCart } from "@/context/cart-context";
 import { parseProductId } from "@/lib/slug";
+import { recordEvent } from "@/lib/interests";
 
 const IMAGE_BASE_URL = process.env.NEXT_PUBLIC_IMAGE_URL ?? "";
 
@@ -152,6 +154,13 @@ export default function ProductDetailPage() {
     setQuantity(1);
   }, [product?.id]);
 
+  // Personalization signal: one "view" per product page load
+  // (no-op unless the visitor consented).
+  React.useEffect(() => {
+    if (product) recordEvent(product, "view");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
+
   const discountPct =
     product?.originalPrice && product.originalPrice > product.price
       ? Math.round(
@@ -168,6 +177,7 @@ export default function ProductDetailPage() {
     for (let i = 0; i < quantity; i++) {
       addItem(product);
     }
+    recordEvent(product, "add_to_cart");
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1800);
   };

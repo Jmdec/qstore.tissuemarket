@@ -1,6 +1,8 @@
+// File: app/privacy/page.tsx
 import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
+import { PrivacyControls } from "@/components/privacy-controls";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Quanta Paper",
@@ -16,6 +18,11 @@ export const metadata: Metadata = {
  *   Industrial Silver #C6C8C5  borders, rules
  *   Paper White       #F8F7F4  page background
  */
+
+// Must match POLICY_VERSION in lib/consent.ts. When you change this policy
+// in a way that affects personal data, bump both so everyone is asked again.
+const POLICY_VERSION = 1;
+const LAST_UPDATED = "December 3, 2026";
 
 const LINK_CLASS =
   "text-[#006B3F] underline underline-offset-2 hover:text-[#00A552]";
@@ -49,9 +56,11 @@ const SECTIONS: Section[] = [
         </p>
         <p>
           By continuing to use the platform, products and website services, you
-          signify that you have read, understood, and consented to the
-          collection and use of your Customer Data, particularly your Personal
-          Information, in accordance with this Privacy Policy.
+          acknowledge that you have read and understood this Privacy Policy and
+          agree to the collection and use of your Customer Data, particularly
+          your Personal Information, as needed to provide those services.
+          Optional features, such as personalization of the products we show
+          you, are turned on only if you choose to allow them (see Section III).
         </p>
       </>
     ),
@@ -188,8 +197,87 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "personalization",
+    title: "III. Cookies and Personalization",
+    body: (
+      <>
+        <p>
+          We use two kinds of cookies of our own. You choose between them in the
+          cookie banner, and you can change your choice at any time.
+        </p>
+
+        <div className={CALLOUT_CLASS}>
+          <p className={STRONG_CLASS}>Essential cookies (always on)</p>
+          <p className="mt-2">
+            These keep the shop and your account working and remember your
+            cookie choice (<span className="font-mono">cookie_consent</span>,
+            kept for 6 months). They do not need your consent.
+          </p>
+        </div>
+
+        <div className={CALLOUT_CLASS}>
+          <p className={STRONG_CLASS}>
+            Personalization (only if you choose &quot;Allow
+            personalization&quot;)
+          </p>
+          <p className="mt-2">
+            If you allow it, we set a random visitor ID cookie (
+            <span className="font-mono">visitor_id</span>, kept for 12 months).
+            It contains no name, email or other detail about you. If you choose
+            &quot;Essential only&quot;, this cookie is not set and nothing below
+            is collected.
+          </p>
+        </div>
+
+        <p>
+          <span className={STRONG_CLASS}>What we record.</span> When
+          personalization is on, we record the products you view or add to your
+          cart (with their category and brand), and, when you are logged in, the
+          products you purchase. If you are logged in, this is linked to your
+          account so it follows you across your devices. If you browsed before
+          logging in, that earlier browsing is added to your account.
+        </p>
+        <p>
+          <span className={STRONG_CLASS}>What we use it for.</span> Only to show
+          products from the categories and brands you seem most interested in
+          first on our shop page. It is not used to decide prices, eligibility,
+          credit or any other matter that affects you. A person does not need to
+          do anything for the shop to work normally: without personalization,
+          products appear in our standard order.
+        </p>
+        <p>
+          <span className={STRONG_CLASS}>Our basis.</span> Your consent. We keep
+          a record of your choice (the date, the version of this policy, a
+          one-way scrambled form of your IP address, and your browser type) as
+          proof that you made it. We keep this record for as long as we need it
+          to show compliance with the law.
+        </p>
+        <p>
+          <span className={STRONG_CLASS}>How long we keep it.</span> Behavior
+          data (the products you viewed, added or purchased, and the interest
+          scores built from them) is deleted after 12 months. Older activity
+          counts for less over time.
+        </p>
+        <p>
+          <span className={STRONG_CLASS}>Who sees it.</span> The personalization
+          data described in this section is used only to order products in our
+          own shop. We do not sell it and we do not share it with advertisers.
+          It is stored with the hosting and technology providers that run our
+          platform, under the safeguards described in Section VII.
+        </p>
+        <p>
+          <span className={STRONG_CLASS}>Changing your mind.</span> Use the
+          &quot;Cookie settings&quot; link in the footer to reopen the banner.
+          Choosing &quot;Essential only&quot; deletes the personalization data
+          we hold for your browser and account. You can also delete it using the
+          buttons in Section VIII.
+        </p>
+      </>
+    ),
+  },
+  {
     id: "use",
-    title: "III. Use of Customer Data",
+    title: "IV. Use of Customer Data",
     body: (
       <>
         <p>
@@ -242,7 +330,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "disclosure",
-    title: "IV. Disclosure of Your Information",
+    title: "V. Disclosure of Your Information",
     body: (
       <>
         <p>
@@ -355,7 +443,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "opt-out",
-    title: "V. Right to Opt-Out",
+    title: "VI. Right to Opt-Out",
     body: (
       <ul className="list-disc space-y-2.5 pl-5 marker:text-[#006B3F]">
         <li>
@@ -376,6 +464,11 @@ const SECTIONS: Section[] = [
           similar purposes.
         </li>
         <li>
+          <span className={STRONG_CLASS}>Personalization.</span> You can opt out
+          of personalization at any time through the &quot;Cookie settings&quot;
+          link in the footer (see Section III).
+        </li>
+        <li>
           <span className={STRONG_CLASS}>Exceptions.</span> If you have opted
           out as described above, and thereafter elect to use a service or
           promotion that requires us to contact you or share your information
@@ -392,7 +485,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "protection",
-    title: "VI. Protection of Customer Data",
+    title: "VII. Protection of Customer Data",
     body: (
       <>
         <p>
@@ -444,7 +537,8 @@ const SECTIONS: Section[] = [
           fulfill the purpose for which it was collected, or while needed for
           business, tax, or legal purposes. When disposing of your Personal
           Information, we take reasonable measures to ensure it is done properly
-          and is not accessible to the public.
+          and is not accessible to the public. Personalization data is deleted
+          after 12 months, as described in Section III.
         </p>
         <p>
           We are not responsible for information, content, applications,
@@ -456,8 +550,55 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "your-rights",
+    title: "VIII. Your Data Privacy Rights",
+    body: (
+      <>
+        <p>Under the DPA, you have the right to:</p>
+        <ul className="list-disc space-y-1.5 pl-5 marker:text-[#006B3F]">
+          <li>Be informed about how your personal data is processed;</li>
+          <li>Access the personal data we hold about you;</li>
+          <li>Correct personal data that is inaccurate or out of date;</li>
+          <li>
+            Object to the processing of your personal data, and withdraw your
+            consent at any time;
+          </li>
+          <li>
+            Ask us to suspend, withdraw, block, remove or destroy your personal
+            data in certain cases;
+          </li>
+          <li>Receive a copy of your personal data in a usable format;</li>
+          <li>
+            Be indemnified for damages caused by inaccurate, incomplete, or
+            unlawfully obtained or used personal data; and
+          </li>
+          <li>
+            File a complaint with the National Privacy Commission at{" "}
+            <a
+              href="https://privacy.gov.ph"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK_CLASS}
+            >
+              privacy.gov.ph
+            </a>
+            .
+          </li>
+        </ul>
+        <p>
+          To use any of these rights, write to us at{" "}
+          <a href="mailto:wecare@quantapaper.com" className={LINK_CLASS}>
+            wecare@quantapaper.com
+          </a>
+          . For personalization data, you can also act right now:
+        </p>
+        <PrivacyControls />
+      </>
+    ),
+  },
+  {
     id: "contact",
-    title: "VII. Contact Us",
+    title: "IX. Contact Us",
     body: (
       <p>
         For any questions or concerns, you may contact our office at{" "}
@@ -487,6 +628,9 @@ export default function PrivacyPolicyPage() {
               How Quanta Paper Corporation collects, uses, discloses, and
               protects your personal data, in compliance with the Data Privacy
               Act of 2012.
+            </p>
+            <p className="mt-2 font-mono text-xs text-[#252927]/55">
+              Version {POLICY_VERSION} · Last updated {LAST_UPDATED}
             </p>
           </div>
         </div>
