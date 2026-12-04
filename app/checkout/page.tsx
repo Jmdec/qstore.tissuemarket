@@ -51,6 +51,8 @@ type PaymentMethod = {
   instruction: string;
   detail: string;
   needsProof: boolean;
+  // Shown but not selectable yet.
+  comingSoon?: boolean;
 };
 
 // A voucher the server has already validated for this cart.
@@ -61,12 +63,21 @@ type AppliedVoucher = {
 
 const PAYMENT_METHODS: PaymentMethod[] = [
   {
+    id: "cod",
+    label: "Cash on delivery",
+    icon: Truck,
+    instruction: "Pay the rider in exact amount on arrival.",
+    detail: "Available in Metro Manila and nearby provinces.",
+    needsProof: false,
+  },
+  {
     id: "gcash",
     label: "GCash",
     icon: Smartphone,
     instruction: "Send total to 0917 123 4567 (Q U A N T A  P A P E R)",
     detail: "We confirm within 1 business hour.",
     needsProof: true,
+    comingSoon: true,
   },
   {
     id: "maya",
@@ -75,6 +86,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
     instruction: "Send total to 0917 123 4567 (Quanta Paper Co.)",
     detail: "We confirm within 1 business hour.",
     needsProof: true,
+    comingSoon: true,
   },
   {
     id: "bank",
@@ -83,6 +95,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
     instruction: "BDO 0012 3456 7890 — Quanta Paper Trading Co.",
     detail: "Online or over-the-counter deposit both work.",
     needsProof: true,
+    comingSoon: true,
   },
   {
     id: "qr",
@@ -91,14 +104,7 @@ const PAYMENT_METHODS: PaymentMethod[] = [
     instruction: "Scan with any InstaPay or QRPH-linked app.",
     detail: "Works with GCash, Maya, and most bank apps.",
     needsProof: true,
-  },
-  {
-    id: "cod",
-    label: "Cash on delivery",
-    icon: Truck,
-    instruction: "Pay the rider in exact amount on arrival.",
-    detail: "Available in Metro Manila and nearby provinces.",
-    needsProof: false,
+    comingSoon: true,
   },
 ];
 
@@ -188,7 +194,8 @@ export default function CheckoutPage() {
     setAuthOpen(true);
   };
 
-  const [payment, setPayment] = React.useState<PaymentId>("gcash");
+  // Cash on delivery is the only active method for now.
+  const [payment, setPayment] = React.useState<PaymentId>("cod");
   const [proofFile, setProofFile] = React.useState<File | null>(null);
   const [proofPreview, setProofPreview] = React.useState<string | null>(null);
   const [proofName, setProofName] = React.useState<string | null>(null);
@@ -326,6 +333,16 @@ export default function CheckoutPage() {
 
   const activeMethod = PAYMENT_METHODS.find((m) => m.id === payment)!;
 
+  const selectPayment = (method: PaymentMethod) => {
+    if (method.comingSoon) {
+      toast.info(`${method.label} is coming soon`, {
+        description: "Cash on delivery is available for now.",
+      });
+      return;
+    }
+    setPayment(method.id);
+  };
+
   const handleFile = (file: File | undefined) => {
     if (!file) return;
     setProofFile(file);
@@ -354,7 +371,9 @@ export default function CheckoutPage() {
     if (!zip.trim()) errs.push("Postal code is required.");
     if (!phone.trim()) errs.push("Phone number is required.");
 
-    if (activeMethod.needsProof && !proofFile) {
+    if (activeMethod.comingSoon) {
+      errs.push(`${activeMethod.label} is not available yet.`);
+    } else if (activeMethod.needsProof && !proofFile) {
       errs.push(`Please upload proof of payment for ${activeMethod.label}.`);
     }
 
@@ -413,7 +432,7 @@ export default function CheckoutPage() {
           })),
         ),
       );
-      if (proofFile) {
+      if (proofFile && activeMethod.needsProof) {
         form.append("proof", proofFile);
       }
 
@@ -456,7 +475,7 @@ export default function CheckoutPage() {
       }
 
       toast.success("Order placed!", {
-        description: "We'll confirm your payment and get things moving.",
+        description: "We'll confirm your order and get things moving.",
       });
       setTrackingNumber(data.order?.tracking_number ?? null);
       // Stop the voucher re-check before the cart is cleared.
@@ -514,7 +533,7 @@ export default function CheckoutPage() {
                 Order placed!
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                We&apos;ll confirm your payment and get your order moving.
+                We&apos;ll confirm your order and get it moving.
               </p>
 
               {trackingNumber && (
@@ -703,19 +722,26 @@ export default function CheckoutPage() {
                     {PAYMENT_METHODS.map((method) => {
                       const Icon = method.icon;
                       const active = payment === method.id;
+                      const soon = !!method.comingSoon;
                       return (
                         <button
                           key={method.id}
                           type="button"
-                          onClick={() => setPayment(method.id)}
+                          onClick={() => selectPayment(method)}
                           aria-pressed={active}
+                          aria-disabled={soon}
+                          title={
+                            soon ? `${method.label} — coming soon` : undefined
+                          }
                           className={`relative flex flex-col items-start gap-2 rounded-xl border-2 p-3 text-left transition-colors focus-ring ${
-                            active
-                              ? "border-[#006B3F] bg-[#F8F7F4]"
-                              : "border-[#C6C8C5] bg-white hover:border-[#006B3F]/60"
+                            soon
+                              ? "cursor-not-allowed border-dashed border-[#C6C8C5] bg-[#F8F7F4]/60"
+                              : active
+                                ? "border-[#006B3F] bg-[#F8F7F4]"
+                                : "border-[#C6C8C5] bg-white hover:border-[#006B3F]/60"
                           }`}
                         >
-                          {active && (
+                          {active && !soon && (
                             <span className="absolute right-2 top-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#006B3F]">
                               <Check
                                 className="h-2.5 w-2.5 text-white"
@@ -723,16 +749,27 @@ export default function CheckoutPage() {
                               />
                             </span>
                           )}
+                          {soon && (
+                            <span className="absolute right-2 top-2 rounded-full border border-[#C6C8C5] bg-white px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-[#252927]/60">
+                              Coming soon
+                            </span>
+                          )}
                           <span
                             className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                              active
-                                ? "bg-[#006B3F] text-white"
-                                : "bg-[#F8F7F4] text-[#252927]/70"
+                              soon
+                                ? "bg-white text-[#252927]/30"
+                                : active
+                                  ? "bg-[#006B3F] text-white"
+                                  : "bg-[#F8F7F4] text-[#252927]/70"
                             }`}
                           >
                             <Icon className="h-4 w-4" />
                           </span>
-                          <span className="text-xs font-semibold text-[#252927]">
+                          <span
+                            className={`text-xs font-semibold ${
+                              soon ? "text-[#252927]/40" : "text-[#252927]"
+                            }`}
+                          >
                             {method.label}
                           </span>
                         </button>
@@ -749,7 +786,7 @@ export default function CheckoutPage() {
                       {activeMethod.detail}
                     </p>
 
-                    {activeMethod.needsProof && (
+                    {activeMethod.needsProof && !activeMethod.comingSoon && (
                       <div className="mt-4">
                         <TornDivider />
                         <p className="mt-4 text-xs font-semibold uppercase tracking-widest2 text-moss-500">
@@ -812,7 +849,8 @@ export default function CheckoutPage() {
 
                   <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#006B3F]" />
-                    Your order is only confirmed once payment is verified.
+                    Online payment options are coming soon. Cash on delivery is
+                    available for now.
                   </p>
                 </section>
               </div>
