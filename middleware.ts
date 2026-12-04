@@ -120,7 +120,12 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Runs on everything except static assets/api, so CSP applies site-wide
-  // while the admin auth branch only triggers for /admin/:path*.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  // Runs on everything except static assets, the API, and the PWA service
+  // worker files (sw.js, workbox-*, swe-worker-*, manifest). The worker must
+  // not get this page CSP: its connect-src would block the worker's own
+  // fetches (e.g. customer images), causing Workbox "no-response" errors.
+  // The admin auth branch still only triggers for /admin/:path*.
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|sw\\.js|workbox-.*|swe-worker-.*|fallback-.*|manifest\\.webmanifest).*)",
+  ],
 };
