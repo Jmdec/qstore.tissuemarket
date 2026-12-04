@@ -1,25 +1,78 @@
-import Image from "next/image";
+import { BrandLogo } from "./brand-logo";
 
-// Adjust these filenames to match whatever's actually inside public/logo.
-// `name` is only used for the alt attribute (screen readers) — it's never
-// rendered as visible text.
-const LOGOS = [
-  { name: "Fresh Eco Hygiene", src: "/logo/FreshbyEcohygieneLogo.png" },
-  { name: "Fresh Eco Pulp", src: "/logo/FreshEcopulp.png" },
-  { name: "Fresh", src: "/logo/FreshLogo.png" },
-  { name: "Kami", src: "/logo/Kami-Logo.png" },
-  { name: "Smart Choice", src: "/logo/Smartchoice.png" },
-  { name: "Vanitá", src: "/logo/NewVanita.png" },
-  { name: "Harmony", src: "/logo/HarmonyLogo.png" },
-  { name: "Sweetbaby", src: "/logo/sweetbaby.png" },
+const API_URL = "https://infinitech-api14.site";
+
+type StaticLogo = { name: string; src: string; slug?: string };
+
+// Static fallback (public/logo). `slug` matches the API brand slug.
+const STATIC_LOGOS: StaticLogo[] = [
+  {
+    name: "Fresh Eco Hygiene",
+    src: "/logo/FreshbyEcohygieneLogo.png",
+    slug: "fresh-by-eco-hygiene",
+  },
+  {
+    name: "Fresh Eco Pulp",
+    src: "/logo/FreshEcopulp.png",
+    slug: "fresh-premium-eco-pulp",
+  },
+  { name: "Fresh", src: "/logo/FreshLogo.png", slug: "fresh" },
+  { name: "Kami", src: "/logo/Kami-Logo.png", slug: "kami" },
+  { name: "Smart Choice", src: "/logo/Smartchoice.png", slug: "smart-choice" },
+  { name: "Vanitá", src: "/logo/NewVanita.png", slug: "vanita" },
+  { name: "Harmony", src: "/logo/HarmonyLogo.png", slug: "harmony" },
+  { name: "Sweetbaby", src: "/logo/sweetbaby.png", slug: "sweet-baby" },
   { name: "PrimeCare", src: "/logo/Personal-Care.png" },
-  { name: "Life Defender", src: "/logo/LifeDefender.png" },
+  {
+    name: "Life Defender",
+    src: "/logo/LifeDefender.png",
+    slug: "life-defender",
+  },
   { name: "TeaBiotic", src: "/logo/teabiotic.png" },
   { name: "Fresh Toothbrush", src: "/logo/FreshToothbrush.png" },
   { name: "Eco Hygiene", src: "/logo/ECOHYGIENELOGO.png" },
 ];
 
-export function BrandStrip() {
+type ApiBrand = {
+  slug: string;
+  name: string;
+  image: string;
+  sort_order: number;
+  is_active: boolean;
+};
+
+type Logo = { name: string; src: string; fallback?: string };
+
+async function getLogos(): Promise<Logo[]> {
+  try {
+    const res = await fetch(`${API_URL}/api/brands`, {
+      next: { revalidate: 300 }, // refresh every 5 min
+    });
+
+    if (!res.ok) throw new Error(`Brands API ${res.status}`);
+
+    const json = (await res.json()) as { success: boolean; data: ApiBrand[] };
+    const brands = (json.data ?? [])
+      .filter((b) => b.is_active && b.image)
+      .sort((a, b) => a.sort_order - b.sort_order);
+
+    if (!json.success || brands.length === 0) throw new Error("No brands");
+
+    return brands.map((b) => ({
+      name: b.name,
+      // API returns relative paths like "/brands/xxx.png"
+      src: b.image.startsWith("http") ? b.image : `${API_URL}${b.image}`,
+      fallback: STATIC_LOGOS.find((s) => s.slug === b.slug)?.src,
+    }));
+  } catch {
+    // API down / not found -> use the static logos
+    return STATIC_LOGOS.map(({ name, src }) => ({ name, src }));
+  }
+}
+
+export async function BrandStrip() {
+  const logos = await getLogos();
+
   return (
     <section
       id="brands"
@@ -30,19 +83,8 @@ export function BrandStrip() {
           Look for your favorite brands
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
-          {LOGOS.map((brand) => (
-            <div
-              key={brand.name}
-              className="relative h-14 w-32 sm:h-20 sm:w-44"
-            >
-              <Image
-                src={brand.src}
-                alt={brand.name}
-                fill
-                className="object-contain"
-                sizes="176px"
-              />
-            </div>
+          {logos.map((brand) => (
+            <BrandLogo key={brand.name} {...brand} />
           ))}
         </div>
       </div>

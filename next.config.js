@@ -18,6 +18,11 @@ const nextConfig = {
       },
       {
         protocol: "https",
+        hostname: "infinitech-api14.site",
+        pathname: "/brands/**",
+      },
+      {
+        protocol: "https",
         hostname: "infinitech-api18.site",
         pathname: "/products/**",
       },
