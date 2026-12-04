@@ -410,7 +410,7 @@ function useInstitutionalProducts(): InstitutionalProduct[] {
     async function load() {
       try {
         const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/institutional-products`,
+          `${process.env.NEXT_PUBLIC_API_URL}/institutional-products`,
         );
         if (!res.ok) return;
 
