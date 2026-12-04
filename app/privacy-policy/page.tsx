@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
-import { PrivacyControls } from "@/components/privacy-controls";
+// import { PrivacyControls } from "@/components/privacy-controls";
 
 export const metadata: Metadata = {
   title: "Privacy Policy — Quanta Paper",
@@ -592,7 +592,7 @@ const SECTIONS: Section[] = [
           </a>
           . For personalization data, you can also act right now:
         </p>
-        <PrivacyControls />
+        {/* <PrivacyControls /> */}
       </>
     ),
   },
