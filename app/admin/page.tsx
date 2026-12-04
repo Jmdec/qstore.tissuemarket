@@ -190,7 +190,7 @@ async function exportPdf(tables: ExportTable[]) {
       continue;
     }
 
-    const columnStyles: Record<number, { halign: "right" }> = {};
+    const columnStyles: Record<number, { halign: "left" | "right" }> = {};
     t.head.forEach((_, i) => {
       if (t.moneyCols.includes(i) || typeof t.rows[0][i] === "number") {
         columnStyles[i] = { halign: "right" };
@@ -200,24 +200,31 @@ async function exportPdf(tables: ExportTable[]) {
     autoTable(doc, {
       startY: y,
       margin: { left: margin, right: margin },
-      head: [t.head],
+      // Cell-level styles have the highest precedence in autoTable, so set
+      // alignment per cell (head and body) to keep them in the same column edge.
+      head: [
+        t.head.map((h, i) => ({
+          content: h,
+          styles: {
+            halign: (columnStyles[i]?.halign ?? "left") as "left" | "right",
+          },
+        })),
+      ],
       body: t.rows.map((r) =>
-        r.map((v, i) =>
-          t.moneyCols.includes(i) && typeof v === "number" ? php(v) : String(v),
-        ),
+        r.map((v, i) => ({
+          content:
+            t.moneyCols.includes(i) && typeof v === "number"
+              ? php(v)
+              : String(v),
+          styles: {
+            halign: (columnStyles[i]?.halign ?? "left") as "left" | "right",
+          },
+        })),
       ),
       styles: { fontSize: 9, cellPadding: 5 },
       headStyles: { fillColor: [22, 163, 74], textColor: 255 },
       alternateRowStyles: { fillColor: [244, 248, 242] },
       columnStyles,
-      // autoTable doesn't apply columnStyles alignment to header cells,
-      // so mirror it here to keep headers aligned with their columns.
-      didParseCell: (data) => {
-        const align = columnStyles[data.column.index]?.halign;
-        if (data.section === "head" && align) {
-          data.cell.styles.halign = align;
-        }
-      },
     });
 
     y =
