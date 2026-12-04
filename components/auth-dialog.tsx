@@ -28,6 +28,13 @@ type AuthTab = "login" | "register";
 // then run the work that can navigate (admin redirect, router.refresh).
 const DIALOG_CLOSE_MS = 300;
 
+// Sonner renders its toasts outside the dialog, so Radix treats a click on a
+// toast (e.g. its X button) as a click outside and closes the dialog. Ignore
+// those clicks.
+function isToastTarget(target: EventTarget | null) {
+  return target instanceof Element && !!target.closest("[data-sonner-toaster]");
+}
+
 export function AuthDialog({
   open,
   onOpenChange,
@@ -87,6 +94,18 @@ export function AuthDialog({
       }
     },
     [onOpenChange],
+  );
+
+  // Outside clicks: never close for toast clicks, and during the OTP step
+  // don't close on a stray outside click either (the X button and Esc still
+  // work), so the code field isn't lost by accident.
+  const handleOutside = React.useCallback(
+    (e: { target: EventTarget | null; preventDefault: () => void }) => {
+      if (isToastTarget(e.target) || otpStep) {
+        e.preventDefault();
+      }
+    },
+    [otpStep],
   );
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
@@ -162,6 +181,7 @@ export function AuthDialog({
           setRegisterFieldErrors(data.errors as FieldErrors);
           toast.error("Please check the form", {
             description:
+              data.message ??
               "Some fields need to be fixed before you can continue.",
           });
         } else {
@@ -204,7 +224,10 @@ export function AuthDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onPointerDownOutside={handleOutside}
+        onInteractOutside={handleOutside}
+      >
         <DialogHeader>
           <div className="mb-1 flex items-center gap-1.5 text-moss-700">
             <Leaf className="h-4 w-4" />
