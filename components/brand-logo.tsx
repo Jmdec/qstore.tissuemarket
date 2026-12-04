@@ -18,13 +18,13 @@ export function BrandLogo({
   if (failed) return null; // no remote image and no static one
 
   return (
-    <div className="relative h-14 w-32 sm:h-20 sm:w-44">
+    <div className="relative h-20 w-40 sm:h-28 sm:w-56 lg:h-32 lg:w-64">
       <Image
         src={current}
         alt={name}
         fill
-        className="object-contain"
-        sizes="176px"
+        className="scale-110 object-contain"
+        sizes="(min-width: 1024px) 256px, (min-width: 640px) 224px, 160px"
         onError={() => {
           // remote logo broke -> try the static one, else hide it
           if (fallback && current !== fallback) setCurrent(fallback);

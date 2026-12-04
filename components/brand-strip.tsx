@@ -82,7 +82,7 @@ export async function BrandStrip() {
         <p className="mb-6 text-center text-xs font-semibold uppercase tracking-wide text-moss-500">
           Look for your favorite brands
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-6">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
           {logos.map((brand) => (
             <BrandLogo key={brand.name} {...brand} />
           ))}
